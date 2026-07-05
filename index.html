@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistem Parkir Pintar — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+      :root {
+        --asphalt: #1a1c1f;
+        --asphalt-2: #232629;
+        --concrete: #2c3035;
+        --line-yellow: #f4b400;
+        --line-yellow-dim: #7a5e14;
+        --led-green: #33d17a;
+        --led-green-glow: rgba(51, 209, 122, 0.55);
+        --led-red: #ff5252;
+        --led-red-glow: rgba(255, 82, 82, 0.55);
+        --text-main: #eceae4;
+        --text-dim: #8b9096;
+        --radius: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background:
+          repeating-linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.015) 0px,
+            rgba(255, 255, 255, 0.015) 2px,
+            transparent 2px,
+            transparent 14px
+          ),
+          var(--asphalt);
+        color: var(--text-main);
+        font-family: "IBM Plex Sans", sans-serif;
+        min-height: 100vh;
+        padding-bottom: 40px;
+      }
+
+      header {
+        position: relative;
+        background: linear-gradient(180deg, var(--asphalt-2), var(--asphalt));
+        border-bottom: 4px solid var(--line-yellow);
+        padding: 22px 6vw 18px;
+        overflow: hidden;
+      }
+      header::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 6px;
+        background: repeating-linear-gradient(
+          45deg,
+          var(--line-yellow) 0 16px,
+          #1a1c1f 16px 32px
+        );
+        opacity: 0.9;
+      }
+      .header-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 10px;
+      }
+      .brand-eyebrow {
+        font-family: "IBM Plex Mono", monospace;
+        letter-spacing: 3px;
+        font-size: 12px;
+        color: var(--line-yellow);
+        text-transform: uppercase;
+      }
+      h1 {
+        font-family: "Oswald", sans-serif;
+        font-weight: 700;
+        letter-spacing: 1px;
+        font-size: clamp(26px, 4vw, 40px);
+        margin: 4px 0 0;
+        text-transform: uppercase;
+      }
+      .status-pill {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--led-green);
+        box-shadow: 0 0 8px var(--led-green-glow);
+      }
+      .dot.off {
+        background: #555;
+        box-shadow: none;
+      }
+
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 32px 6vw 0;
+      }
+
+      .counter-board {
+        background: var(--asphalt-2);
+        border: 1px solid #000;
+        border-radius: var(--radius);
+        padding: 26px 30px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 20px;
+        box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5);
+        margin-bottom: 34px;
+      }
+      .counter-label {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 13px;
+        letter-spacing: 2px;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      .counter-value {
+        font-family: "IBM Plex Mono", monospace;
+        font-weight: 700;
+        font-size: clamp(48px, 8vw, 84px);
+        line-height: 1;
+        color: var(--led-green);
+        text-shadow:
+          0 0 6px var(--led-green-glow),
+          0 0 22px var(--led-green-glow);
+        transition:
+          color 0.4s,
+          text-shadow 0.4s;
+      }
+      .counter-value.warn {
+        color: var(--line-yellow);
+        text-shadow:
+          0 0 6px rgba(244, 180, 0, 0.5),
+          0 0 22px rgba(244, 180, 0, 0.5);
+      }
+      .counter-value.full {
+        color: var(--led-red);
+        text-shadow:
+          0 0 6px var(--led-red-glow),
+          0 0 22px var(--led-red-glow);
+      }
+      .counter-sub {
+        font-family: "IBM Plex Mono", monospace;
+        color: var(--text-dim);
+        font-size: 15px;
+      }
+      .counter-updated {
+        text-align: right;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+
+      .section-title {
+        font-family: "Oswald", sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 15px;
+        color: var(--text-dim);
+        border-left: 3px solid var(--line-yellow);
+        padding-left: 10px;
+        margin: 0 0 16px;
+      }
+
+      .slot-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 36px;
+      }
+      @media (max-width: 640px) {
+        .slot-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      .slot {
+        position: relative;
+        background: var(--concrete);
+        border-radius: var(--radius);
+        padding: 18px 14px 16px;
+        min-height: 128px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background-image:
+          linear-gradient(var(--concrete), var(--concrete)),
+          repeating-linear-gradient(
+            90deg,
+            transparent 0 8px,
+            rgba(255, 255, 255, 0.05) 8px 10px
+          );
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        transition: transform 0.25s ease;
+      }
+      .slot::after {
+        content: "";
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 8px;
+        height: 4px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--line-yellow-dim) 0 10px,
+          transparent 10px 20px
+        );
+        opacity: 0.7;
+      }
+      .slot-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+      .slot-num {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 13px;
+        color: var(--text-dim);
+        letter-spacing: 1px;
+      }
+      .led {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--led-green);
+        box-shadow: 0 0 10px var(--led-green-glow);
+      }
+      .led.terisi {
+        background: var(--led-red);
+        box-shadow: 0 0 10px var(--led-red-glow);
+      }
+
+      .slot-icon {
+        font-size: 30px;
+        text-align: center;
+        line-height: 1;
+        margin: 6px 0;
+        opacity: 0.9;
+      }
+      .slot-status {
+        font-family: "Oswald", sans-serif;
+        text-transform: uppercase;
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.5px;
+        text-align: center;
+        color: var(--led-green);
+      }
+      .slot-status.terisi {
+        color: var(--led-red);
+      }
+
+      .chart-panel {
+        background: var(--asphalt-2);
+        border-radius: var(--radius);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        padding: 20px 22px 10px;
+        margin-bottom: 30px;
+      }
+      .chart-wrap {
+        height: 260px;
+      }
+
+      footer {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 6vw;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .config-hint {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        color: var(--text-dim);
+        background: rgba(244, 180, 0, 0.08);
+        border: 1px dashed var(--line-yellow-dim);
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 30px;
+      }
+      .config-hint b {
+        color: var(--line-yellow);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-row">
+        <div>
+          <div class="brand-eyebrow">Area Parkir · 6 Slot</div>
+          <h1>Sistem Parkir Pintar</h1>
+        </div>
+        <div class="status-pill">
+          <span class="dot" id="connDot"></span>
+          <span id="connText">Menghubungkan ke ThingSpeak…</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="config-hint" id="configHint"></div>
+
+      <section class="counter-board">
+        <div>
+          <div class="counter-label">Slot Tersedia</div>
+          <div class="counter-value" id="counterValue">–</div>
+          <div class="counter-sub" id="counterSub">dari 6 slot</div>
+        </div>
+        <div class="counter-updated">
+          TERAKHIR DIPERBARUI<br />
+          <span id="lastUpdated">–</span>
+        </div>
+      </section>
+
+      <div class="section-title">Peta Slot Parkir</div>
+      <div class="slot-grid" id="slotGrid"><!-- diisi via JS --></div>
+
+      <div class="section-title">Histori Okupansi</div>
+      <div class="chart-panel">
+        <div class="chart-wrap"><canvas id="occupancyChart"></canvas></div>
+      </div>
+    </main>
+
+    <footer>
+      <span
+        >Data dari ThingSpeak API · refresh tiap
+        <span id="refreshRate">15</span> detik</span
+      >
+      <span>Tugas — Sistem Parkir Pintar (Wokwi × ThingSpeak)</span>
+    </footer>
+
+    <script>
+      const CONFIG = {
+        CHANNEL_ID: "3422009",
+        READ_API_KEY: "04D3H6G26BGHXWCJ",
+        JUMLAH_SLOT: 6,
+        REFRESH_DETIK: 15,
+      };
+
+      const slotGrid = document.getElementById("slotGrid");
+      const counterValue = document.getElementById("counterValue");
+      const counterSub = document.getElementById("counterSub");
+      const lastUpdated = document.getElementById("lastUpdated");
+      const connDot = document.getElementById("connDot");
+      const connText = document.getElementById("connText");
+      const configHint = document.getElementById("configHint");
+      document.getElementById("refreshRate").textContent = CONFIG.REFRESH_DETIK;
+
+      // Bangun grid slot awal
+      for (let i = 1; i <= CONFIG.JUMLAH_SLOT; i++) {
+        const el = document.createElement("div");
+        el.className = "slot";
+        el.id = "slot-" + i;
+        el.innerHTML = `
+    <div class="slot-top">
+      <span class="slot-num">SLOT ${String(i).padStart(2, "0")}</span>
+      <span class="led" id="led-${i}"></span>
+    </div>
+    <div class="slot-icon" id="icon-${i}">🅿️</div>
+    <div class="slot-status" id="status-${i}">Kosong</div>
+  `;
+        slotGrid.appendChild(el);
+      }
+
+      const ctx = document.getElementById("occupancyChart").getContext("2d");
+      const occupancyChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: "Slot Terisi",
+              data: [],
+              borderColor: "#f4b400",
+              backgroundColor: "rgba(244,180,0,0.12)",
+              borderWidth: 2,
+              pointRadius: 2,
+              pointBackgroundColor: "#f4b400",
+              tension: 0.25,
+              fill: true,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 0,
+              max: CONFIG.JUMLAH_SLOT,
+              ticks: {
+                color: "#8b9096",
+                stepSize: 1,
+                font: { family: "IBM Plex Mono" },
+              },
+              grid: { color: "rgba(255,255,255,0.06)" },
+            },
+            x: {
+              ticks: {
+                color: "#8b9096",
+                font: { family: "IBM Plex Mono" },
+                maxTicksLimit: 8,
+              },
+              grid: { color: "rgba(255,255,255,0.04)" },
+            },
+          },
+          plugins: {
+            legend: { display: false },
+          },
+        },
+      });
+
+      function updateSlotUI(slotIndex, terisi) {
+        const led = document.getElementById("led-" + slotIndex);
+        const status = document.getElementById("status-" + slotIndex);
+        const icon = document.getElementById("icon-" + slotIndex);
+        if (!led) return;
+        if (terisi) {
+          led.classList.add("terisi");
+          status.textContent = "Terisi";
+          status.classList.add("terisi");
+          icon.textContent = "🚗";
+        } else {
+          led.classList.remove("terisi");
+          status.textContent = "Kosong";
+          status.classList.remove("terisi");
+          icon.textContent = "🅿️";
+        }
+      }
+
+      function updateCounter(jumlahTersedia) {
+        counterValue.textContent = jumlahTersedia;
+        counterSub.textContent = "dari " + CONFIG.JUMLAH_SLOT + " slot";
+        counterValue.classList.remove("warn", "full");
+        if (jumlahTersedia === 0) {
+          counterValue.classList.add("full");
+        } else if (jumlahTersedia <= 2) {
+          counterValue.classList.add("warn");
+        }
+      }
+
+      function formatJam(tanggalStr) {
+        const d = new Date(tanggalStr);
+        return d.toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      async function ambilData() {
+        if (CONFIG.CHANNEL_ID === "ISI_CHANNEL_ID") {
+          connText.textContent = "Menunggu konfigurasi CONFIG di kode";
+          connDot.classList.add("off");
+          return;
+        }
+
+        configHint.style.display = "none";
+
+        const keyParam = CONFIG.READ_API_KEY
+          ? `&api_key=${CONFIG.READ_API_KEY}`
+          : "";
+        const url = `https://api.thingspeak.com/channels/${CONFIG.CHANNEL_ID}/feeds.json?results=20${keyParam}`;
+
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          const feeds = data.feeds || [];
+
+          if (feeds.length === 0) {
+            connText.textContent = "Terhubung, tapi belum ada data masuk";
+            connDot.classList.remove("off");
+            return;
+          }
+
+          const terbaru = feeds[feeds.length - 1];
+          let jumlahTerisi = 0;
+          for (let i = 1; i <= CONFIG.JUMLAH_SLOT; i++) {
+            const nilai = parseInt(terbaru["field" + i], 10) || 0;
+            updateSlotUI(i, nilai === 1);
+            if (nilai === 1) jumlahTerisi++;
+          }
+          updateCounter(CONFIG.JUMLAH_SLOT - jumlahTerisi);
+          lastUpdated.textContent = formatJam(terbaru.created_at);
+
+          const labels = [];
+          const jumlahTerisiPerWaktu = [];
+          feeds.forEach((feed) => {
+            let terisi = 0;
+            for (let i = 1; i <= CONFIG.JUMLAH_SLOT; i++) {
+              if (parseInt(feed["field" + i], 10) === 1) terisi++;
+            }
+            labels.push(formatJam(feed.created_at));
+            jumlahTerisiPerWaktu.push(terisi);
+          });
+          occupancyChart.data.labels = labels;
+          occupancyChart.data.datasets[0].data = jumlahTerisiPerWaktu;
+          occupancyChart.update();
+
+          connText.textContent = "Terhubung ke ThingSpeak";
+          connDot.classList.remove("off");
+        } catch (err) {
+          console.error(err);
+          connText.textContent =
+            "Gagal mengambil data — cek Channel ID / Read API Key";
+          connDot.classList.add("off");
+        }
+      }
+
+      ambilData();
+      setInterval(ambilData, CONFIG.REFRESH_DETIK * 1000);
+    </script>
+  </body>
+</html>
